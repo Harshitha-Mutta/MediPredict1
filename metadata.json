@@ -1,0 +1,6 @@
+{
+  "name": "MediPredict – AI Hospital Readmission Risk & Care Coordination Assistant",
+  "description": "AI-powered hospital readmission risk prediction and care coordination assistant for clinicians and care coordinators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

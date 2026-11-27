@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "Patient": {
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string" },
+        "name": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "gender": { "type": "string" },
+        "phone": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["patientId", "name"]
+    },
+    "Admission": {
+      "type": "object",
+      "properties": {
+        "admissionId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "admissionDate": { "type": "string" },
+        "dischargeDate": { "type": "string" },
+        "diagnosis": { "type": "string" },
+        "secondaryDiagnoses": { "type": "string" },
+        "department": { "type": "string" },
+        "lengthOfStay": { "type": "number" },
+        "numberInpatient": { "type": "number" },
+        "numberEmergency": { "type": "number" },
+        "numMedications": { "type": "number" },
+        "medicationDetails": { "type": "string" },
+        "admissionStatus": { "type": "string" }
+      },
+      "required": ["admissionId", "patientId", "diagnosis"]
+    },
+    "Prediction": {
+      "type": "object",
+      "properties": {
+        "predictionId": { "type": "string" },
+        "admissionId": { "type": "string" },
+        "riskScore": { "type": "number" },
+        "riskCategory": { "type": "string" },
+        "contributingFactors": { "type": "array", "items": { "type": "string" } },
+        "predictionDate": { "type": "string" },
+        "modelVersion": { "type": "string" }
+      },
+      "required": ["predictionId", "admissionId", "riskScore", "riskCategory"]
+    },
+    "Intervention": {
+      "type": "object",
+      "properties": {
+        "interventionId": { "type": "string" },
+        "admissionId": { "type": "string" },
+        "interventionType": { "type": "string" },
+        "recommendationReason": { "type": "string" },
+        "suggestedTimeframe": { "type": "string" },
+        "approvalStatus": { "type": "string" },
+        "reviewerComments": { "type": "string" },
+        "reviewerName": { "type": "string" },
+        "reviewDate": { "type": "string" }
+      },
+      "required": ["interventionId", "admissionId", "approvalStatus"]
+    },
+    "Followup": {
+      "type": "object",
+      "properties": {
+        "followupId": { "type": "string" },
+        "interventionId": { "type": "string" },
+        "admissionId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "scheduledDate": { "type": "string" },
+        "completionDate": { "type": "string" },
+        "status": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["followupId", "interventionId", "status"]
+    }
+  },
+  "firestore": {
+    "paths": {
+      "/patients/{patientId}": { "schema": "Patient" },
+      "/admissions/{admissionId}": { "schema": "Admission" },
+      "/predictions/{predictionId}": { "schema": "Prediction" },
+      "/interventions/{interventionId}": { "schema": "Intervention" },
+      "/followups/{followupId}": { "schema": "Followup" }
+    }
+  }
+}
