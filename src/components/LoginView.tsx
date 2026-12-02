@@ -23,9 +23,7 @@ export const LoginView: React.FC = () => {
       email.trim().toLowerCase() !== STATIC_EMAIL ||
       password !== STATIC_PASSWORD
     ) {
-      setError(
-        `Invalid credentials. Please sign in with ${STATIC_EMAIL} and password ${STATIC_PASSWORD}.`
-      );
+      setError('Invalid clinician email or password.');
       return;
     }
 
@@ -120,15 +118,6 @@ export const LoginView: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-600">
-            <p className="font-semibold text-slate-700">
-              Care Coordinator Credentials
-            </p>
-            <p className="mt-0.5">
-              Email: <span className="font-mono font-bold text-slate-900">admin@gmail.com</span> · Password:{' '}
-              <span className="font-mono font-bold text-slate-900">admin123</span>
-            </p>
-          </div>
 
           <button
             type="submit"
