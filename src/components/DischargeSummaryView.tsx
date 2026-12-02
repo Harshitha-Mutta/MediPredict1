@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  FileText, 
-  Printer, 
-  Download, 
-  Globe, 
-  CheckCircle2, 
-  User, 
-  Calendar, 
+import {
+  FileText,
+  Printer,
+  Download,
+  Globe,
+  CheckCircle2,
+  User,
+  Calendar,
   Stethoscope,
   AlertTriangle,
-  Loader2
+  Loader2,
 } from 'lucide-react';
+import {
+  getPatientsWithLatest,
+  getDischargeSummary,
+} from '../services/firestoreService';
 
 export const DischargeSummaryView: React.FC = () => {
   const [patients, setPatients] = useState<any[]>([]);
@@ -20,9 +24,21 @@ export const DischargeSummaryView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [translating, setTranslating] = useState(false);
 
+  const fetchSummary = (admissionId: string, lang: string) => {
+    setTranslating(true);
+    getDischargeSummary(admissionId, lang)
+      .then((data) => {
+        setSummaryData(data);
+        setTranslating(false);
+      })
+      .catch((err) => {
+        console.error('Failed to load summary:', err);
+        setTranslating(false);
+      });
+  };
+
   useEffect(() => {
-    fetch('/api/patients')
-      .then((res) => res.json())
+    getPatientsWithLatest()
       .then((data) => {
         setPatients(data);
         if (data.length > 0 && data[0].latestAdmission) {
@@ -37,20 +53,6 @@ export const DischargeSummaryView: React.FC = () => {
         setLoading(false);
       });
   }, []);
-
-  const fetchSummary = (admissionId: string, lang: string) => {
-    setTranslating(true);
-    fetch(`/api/admissions/${admissionId}/discharge-summary?lang=${lang}`)
-      .then((res) => res.json())
-      .then((data) => {
-        setSummaryData(data);
-        setTranslating(false);
-      })
-      .catch((err) => {
-        console.error('Failed to load summary:', err);
-        setTranslating(false);
-      });
-  };
 
   const handlePatientChange = (admId: string) => {
     setSelectedAdmissionId(admId);
@@ -77,6 +79,7 @@ export const DischargeSummaryView: React.FC = () => {
     a.href = url;
     a.download = `discharge_summary_${summaryData.patientId}.txt`;
     a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -84,15 +87,20 @@ export const DischargeSummaryView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Patient Discharge Summary Generator</h2>
+          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+            Patient Discharge Summary Generator
+          </h2>
           <p className="text-sm text-slate-600 mt-1">
-            Generate patient-friendly discharge instructions with verified medication lists and regional language support.
+            Generate patient-friendly discharge instructions with verified
+            medication lists and regional language support.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center space-x-2 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs">
             <Globe className="w-4 h-4 text-blue-600" />
-            <span className="text-xs font-semibold text-slate-700">Language:</span>
+            <span className="text-xs font-semibold text-slate-700">
+              Language:
+            </span>
             <select
               value={selectedLang}
               onChange={(e) => handleLangChange(e.target.value)}
@@ -115,7 +123,13 @@ export const DischargeSummaryView: React.FC = () => {
           </h3>
           <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
             {loading ? (
-              <p className="text-xs text-slate-500 py-4 text-center">Loading admissions...</p>
+              <p className="text-xs text-slate-500 py-4 text-center">
+                Loading admissions...
+              </p>
+            ) : patients.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">
+                No admissions found yet. Add a patient first.
+              </p>
             ) : (
               patients.map((pat) => {
                 const adm = pat.latestAdmission;
@@ -132,12 +146,16 @@ export const DischargeSummaryView: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center space-x-2">
-                      <span className="font-bold text-sm text-slate-900">{pat.name}</span>
+                      <span className="font-bold text-sm text-slate-900">
+                        {pat.name}
+                      </span>
                       <span className="font-mono text-xs text-blue-600 bg-blue-100 px-2 py-0.5 rounded-md">
                         {pat.patientId}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">{adm.diagnosis}</p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {adm.diagnosis}
+                    </p>
                   </div>
                 );
               })
@@ -150,15 +168,21 @@ export const DischargeSummaryView: React.FC = () => {
           {translating ? (
             <div className="bg-white p-16 rounded-2xl border border-slate-200 shadow-sm text-center space-y-4">
               <Loader2 className="w-10 h-10 text-blue-600 animate-spin mx-auto" />
-              <p className="text-slate-700 font-medium">Generating patient-friendly discharge instructions...</p>
+              <p className="text-slate-700 font-medium">
+                Generating patient-friendly discharge instructions...
+              </p>
             </div>
           ) : summaryData ? (
             <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm space-y-8 print:shadow-none">
               {/* Document Header */}
               <div className="border-b border-slate-200 pb-6 flex items-start justify-between">
                 <div>
-                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Hospital Discharge Summary</h3>
-                  <p className="text-xs text-slate-500 mt-1">MediPredict Verified Clinical Care Record</p>
+                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    Hospital Discharge Summary
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    MediPredict Verified Clinical Care Record
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 print:hidden">
                   <button
@@ -179,20 +203,36 @@ export const DischargeSummaryView: React.FC = () => {
               {/* Patient & Admission Meta */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl text-xs">
                 <div>
-                  <p className="font-semibold text-slate-500 uppercase">Patient Name</p>
-                  <p className="font-bold text-slate-900 text-sm mt-0.5">{summaryData.patientName}</p>
+                  <p className="font-semibold text-slate-500 uppercase">
+                    Patient Name
+                  </p>
+                  <p className="font-bold text-slate-900 text-sm mt-0.5">
+                    {summaryData.patientName}
+                  </p>
                 </div>
                 <div>
-                  <p className="font-semibold text-slate-500 uppercase">Patient ID</p>
-                  <p className="font-mono font-bold text-blue-600 text-sm mt-0.5">{summaryData.patientId}</p>
+                  <p className="font-semibold text-slate-500 uppercase">
+                    Patient ID
+                  </p>
+                  <p className="font-mono font-bold text-blue-600 text-sm mt-0.5">
+                    {summaryData.patientId}
+                  </p>
                 </div>
                 <div>
-                  <p className="font-semibold text-slate-500 uppercase">Discharge Date</p>
-                  <p className="font-bold text-slate-900 text-sm mt-0.5">{summaryData.dischargeDate}</p>
+                  <p className="font-semibold text-slate-500 uppercase">
+                    Discharge Date
+                  </p>
+                  <p className="font-bold text-slate-900 text-sm mt-0.5">
+                    {summaryData.dischargeDate}
+                  </p>
                 </div>
                 <div>
-                  <p className="font-semibold text-slate-500 uppercase">Risk Category</p>
-                  <p className="font-bold text-rose-600 text-sm mt-0.5">{summaryData.riskCategory}</p>
+                  <p className="font-semibold text-slate-500 uppercase">
+                    Risk Category
+                  </p>
+                  <p className="font-bold text-rose-600 text-sm mt-0.5">
+                    {summaryData.riskCategory}
+                  </p>
                 </div>
               </div>
 
@@ -200,7 +240,8 @@ export const DischargeSummaryView: React.FC = () => {
               <div className="space-y-6 text-sm">
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-2">
-                    <Stethoscope className="w-4 h-4 text-blue-600" /> Primary Diagnosis
+                    <Stethoscope className="w-4 h-4 text-blue-600" /> Primary
+                    Diagnosis
                   </h4>
                   <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-slate-800 font-medium">
                     {summaryData.primaryDiagnosis}
@@ -209,7 +250,8 @@ export const DischargeSummaryView: React.FC = () => {
 
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-2">
-                    <FileText className="w-4 h-4 text-blue-600" /> Medication Instructions (Verified)
+                    <FileText className="w-4 h-4 text-blue-600" /> Medication
+                    Instructions (Verified)
                   </h4>
                   <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-slate-800">
                     {summaryData.medications}
@@ -218,7 +260,8 @@ export const DischargeSummaryView: React.FC = () => {
 
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-2">
-                    <Calendar className="w-4 h-4 text-blue-600" /> Follow-up Appointment
+                    <Calendar className="w-4 h-4 text-blue-600" /> Follow-up
+                    Appointment
                   </h4>
                   <div className="p-4 bg-blue-50/50 rounded-xl border border-blue-100 text-blue-900 font-semibold">
                     {summaryData.followupAppointment}
@@ -227,7 +270,8 @@ export const DischargeSummaryView: React.FC = () => {
 
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 mb-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Doctor-Approved Care Instructions
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />{' '}
+                    Doctor-Approved Care Instructions
                   </h4>
                   <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-100 text-emerald-900 leading-relaxed">
                     {summaryData.doctorInstructions}
@@ -236,7 +280,8 @@ export const DischargeSummaryView: React.FC = () => {
 
                 <div>
                   <h4 className="font-bold text-rose-700 text-sm flex items-center gap-2 mb-2">
-                    <AlertTriangle className="w-4 h-4 text-rose-600" /> Warning Signs & Emergency Guidance
+                    <AlertTriangle className="w-4 h-4 text-rose-600" /> Warning
+                    Signs & Emergency Guidance
                   </h4>
                   <div className="p-4 bg-rose-50 rounded-xl border border-rose-200 text-rose-900 leading-relaxed font-medium">
                     {summaryData.warningSigns}

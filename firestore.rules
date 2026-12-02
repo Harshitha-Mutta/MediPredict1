@@ -2,7 +2,147 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidPatient(data) {
+      return data.keys().hasAll(['patientId', 'name', 'dateOfBirth', 'gender', 'phone', 'createdAt'])
+        && data.keys().hasOnly(['patientId', 'name', 'dateOfBirth', 'gender', 'phone', 'createdAt'])
+        && isValidId(data.patientId)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && data.dateOfBirth is string && data.dateOfBirth.size() <= 32
+        && data.gender is string && data.gender.size() <= 32
+        && data.phone is string && data.phone.size() <= 40
+        && data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidAdmission(data) {
+      return data.keys().hasAll(['admissionId', 'patientId', 'admissionDate', 'dischargeDate', 'diagnosis', 'department', 'lengthOfStay', 'numberInpatient', 'numberEmergency', 'numMedications', 'admissionStatus'])
+        && data.keys().hasOnly(['admissionId', 'patientId', 'admissionDate', 'dischargeDate', 'diagnosis', 'secondaryDiagnoses', 'department', 'lengthOfStay', 'numberInpatient', 'numberEmergency', 'numMedications', 'medicationDetails', 'admissionStatus'])
+        && isValidId(data.admissionId)
+        && isValidId(data.patientId)
+        && data.admissionDate is string && data.admissionDate.size() <= 32
+        && data.dischargeDate is string && data.dischargeDate.size() <= 32
+        && data.diagnosis is string && data.diagnosis.size() > 0 && data.diagnosis.size() <= 300
+        && (!('secondaryDiagnoses' in data) || (data.secondaryDiagnoses is string && data.secondaryDiagnoses.size() <= 500))
+        && data.department is string && data.department.size() <= 100
+        && data.lengthOfStay is number && data.lengthOfStay >= 0 && data.lengthOfStay <= 3650
+        && data.numberInpatient is number && data.numberInpatient >= 0 && data.numberInpatient <= 500
+        && data.numberEmergency is number && data.numberEmergency >= 0 && data.numberEmergency <= 500
+        && data.numMedications is number && data.numMedications >= 0 && data.numMedications <= 200
+        && (!('medicationDetails' in data) || (data.medicationDetails is string && data.medicationDetails.size() <= 2000))
+        && data.admissionStatus is string && data.admissionStatus.size() <= 50;
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll(['documentId', 'patientId', 'admissionId', 'fileName', 'extractionStatus', 'uploadDate'])
+        && data.keys().hasOnly(['documentId', 'patientId', 'admissionId', 'fileName', 'extractionStatus', 'uploadDate'])
+        && isValidId(data.documentId)
+        && isValidId(data.patientId)
+        && isValidId(data.admissionId)
+        && data.fileName is string && data.fileName.size() <= 300
+        && data.extractionStatus is string && data.extractionStatus.size() <= 50
+        && data.uploadDate is string && data.uploadDate.size() <= 40;
+    }
+
+    function isValidPrediction(data) {
+      return data.keys().hasAll(['predictionId', 'admissionId', 'riskScore', 'riskCategory', 'contributingFactors', 'predictionDate', 'modelVersion'])
+        && data.keys().hasOnly(['predictionId', 'admissionId', 'riskScore', 'riskCategory', 'contributingFactors', 'predictionDate', 'modelVersion'])
+        && isValidId(data.predictionId)
+        && isValidId(data.admissionId)
+        && data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100
+        && data.riskCategory in ['Low Risk', 'Medium Risk', 'High Risk']
+        && data.contributingFactors is list && data.contributingFactors.size() > 0 && data.contributingFactors.size() <= 20 && data.contributingFactors[0] is string
+        && data.predictionDate is string && data.predictionDate.size() <= 40
+        && data.modelVersion is string && data.modelVersion.size() <= 64;
+    }
+
+    function isValidIntervention(data) {
+      return data.keys().hasAll(['interventionId', 'admissionId', 'interventionType', 'recommendationReason', 'suggestedTimeframe', 'approvalStatus'])
+        && data.keys().hasOnly(['interventionId', 'admissionId', 'interventionType', 'recommendationReason', 'suggestedTimeframe', 'approvalStatus', 'reviewerComments', 'reviewerName', 'reviewDate'])
+        && isValidId(data.interventionId)
+        && isValidId(data.admissionId)
+        && data.interventionType is string && data.interventionType.size() <= 200
+        && data.recommendationReason is string && data.recommendationReason.size() <= 500
+        && data.suggestedTimeframe is string && data.suggestedTimeframe.size() <= 120
+        && data.approvalStatus in ['Pending Review', 'Approved', 'Modified', 'Rejected']
+        && (!('reviewerComments' in data) || (data.reviewerComments is string && data.reviewerComments.size() <= 1000))
+        && (!('reviewerName' in data) || (data.reviewerName is string && data.reviewerName.size() <= 120))
+        && (!('reviewDate' in data) || (data.reviewDate is string && data.reviewDate.size() <= 40));
+    }
+
+    function isValidFollowup(data) {
+      return data.keys().hasAll(['followupId', 'interventionId', 'admissionId', 'patientId', 'scheduledDate', 'status'])
+        && data.keys().hasOnly(['followupId', 'interventionId', 'admissionId', 'patientId', 'scheduledDate', 'completionDate', 'status', 'notes'])
+        && isValidId(data.followupId)
+        && isValidId(data.interventionId)
+        && isValidId(data.admissionId)
+        && isValidId(data.patientId)
+        && data.scheduledDate is string && data.scheduledDate.size() <= 40
+        && (!('completionDate' in data) || (data.completionDate is string && data.completionDate.size() <= 40))
+        && data.status in ['Pending', 'Scheduled', 'Completed', 'Missed']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /patients/{patientId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(patientId) && isValidPatient(incoming());
+      allow update: if isSignedIn() && isValidId(patientId) && isValidPatient(incoming())
+        && incoming().patientId == resource.data.patientId
+        && incoming().createdAt == resource.data.createdAt;
+    }
+
+    match /admissions/{admissionId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(admissionId) && isValidAdmission(incoming())
+        && exists(/databases/$(database)/documents/patients/$(incoming().patientId));
+      allow update: if isSignedIn() && isValidId(admissionId) && isValidAdmission(incoming())
+        && incoming().admissionId == resource.data.admissionId
+        && incoming().patientId == resource.data.patientId;
+    }
+
+    match /documents/{documentId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(documentId) && isValidDocument(incoming());
+      allow update: if isSignedIn() && isValidId(documentId) && isValidDocument(incoming());
+    }
+
+    match /predictions/{predictionId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(predictionId) && isValidPrediction(incoming());
+      allow update: if isSignedIn() && isValidId(predictionId) && isValidPrediction(incoming());
+    }
+
+    match /interventions/{interventionId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(interventionId) && isValidIntervention(incoming());
+      allow update: if isSignedIn() && isValidId(interventionId) && isValidIntervention(incoming())
+        && incoming().interventionId == resource.data.interventionId
+        && incoming().admissionId == resource.data.admissionId;
+    }
+
+    match /followups/{followupId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(followupId) && isValidFollowup(incoming());
+      allow update: if isSignedIn() && isValidId(followupId) && isValidFollowup(incoming())
+        && incoming().followupId == resource.data.followupId
+        && incoming().interventionId == resource.data.interventionId;
     }
   }
 }

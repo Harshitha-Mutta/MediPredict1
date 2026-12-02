@@ -1,57 +1,63 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  Activity, 
-  ShieldAlert, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Sparkles, 
-  ChevronRight, 
-  User, 
-  ArrowRight,
+import {
+  Sparkles,
+  User,
   ClipboardList,
-  Stethoscope
 } from 'lucide-react';
+import {
+  getPatientsWithLatest,
+  runPredictionForAdmissionId,
+} from '../services/firestoreService';
 
 interface RiskPredictionsProps {
   onNavigate: (view: string) => void;
   onSelectPatient: (patientId: string) => void;
 }
 
-export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate, onSelectPatient }) => {
+export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({
+  onNavigate,
+  onSelectPatient,
+}) => {
   const [patients, setPatients] = useState<any[]>([]);
   const [selectedAdmissionId, setSelectedAdmissionId] = useState<string>('');
   const [predictionResult, setPredictionResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [predicting, setPredicting] = useState(false);
 
+  const loadPatients = async (selectAdmId?: string) => {
+    try {
+      const data = await getPatientsWithLatest();
+      setPatients(data);
+      const targetAdm =
+        selectAdmId ||
+        (data.length > 0 && data[0].latestAdmission
+          ? data[0].latestAdmission.admissionId
+          : '');
+      if (targetAdm) {
+        setSelectedAdmissionId(targetAdm);
+        const matched = data.find(
+          (p) => p.latestAdmission?.admissionId === targetAdm
+        );
+        setPredictionResult(matched?.latestPrediction || null);
+      }
+    } catch (err) {
+      console.error('Failed to load patients:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    fetch('/api/patients')
-      .then((res) => res.json())
-      .then((data) => {
-        setPatients(data);
-        if (data.length > 0 && data[0].latestAdmission) {
-          setSelectedAdmissionId(data[0].latestAdmission.admissionId);
-          setPredictionResult(data[0].latestPrediction);
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Failed to load patients:', err);
-        setLoading(false);
-      });
+    loadPatients();
   }, []);
 
   const handleRunPrediction = async (admissionId: string) => {
     setSelectedAdmissionId(admissionId);
     setPredicting(true);
     try {
-      const res = await fetch(`/api/admissions/${admissionId}/predict`, {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setPredictionResult(data);
-      }
+      const pred = await runPredictionForAdmissionId(admissionId);
+      setPredictionResult(pred);
+      await loadPatients(admissionId);
     } catch (err) {
       console.error('Prediction error:', err);
     } finally {
@@ -59,7 +65,6 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
     }
   };
 
-  // Find currently selected patient and admission
   let currentPatient: any = null;
   let currentAdmission: any = null;
 
@@ -75,20 +80,25 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
   }
 
   const riskCategory = predictionResult?.riskCategory || 'Low Risk';
-  const riskScore = predictionResult?.riskScore || 15;
+  const riskScore = predictionResult?.riskScore ?? 15;
 
-  const riskColorClass = 
-    riskCategory === 'High Risk' ? 'text-rose-600 bg-rose-50 border-rose-200' :
-    riskCategory === 'Medium Risk' ? 'text-amber-600 bg-amber-50 border-amber-200' :
-    'text-emerald-600 bg-emerald-50 border-emerald-200';
+  const riskColorClass =
+    riskCategory === 'High Risk'
+      ? 'text-rose-600 bg-rose-50 border-rose-200'
+      : riskCategory === 'Medium Risk'
+        ? 'text-amber-600 bg-amber-50 border-amber-200'
+        : 'text-emerald-600 bg-emerald-50 border-emerald-200';
 
   return (
     <div className="flex-1 overflow-y-auto bg-slate-50 p-8 space-y-8">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">AI Readmission Risk Predictions</h2>
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+          AI Readmission Risk Predictions
+        </h2>
         <p className="text-sm text-slate-600 mt-1">
-          Predict 30-day readmission probability using clinical feature attribution and ML models.
+          Illustrative prototype risk estimates (UCI Diabetes 130-US clinical
+          features). Requires clinician review before care decisions.
         </p>
       </div>
 
@@ -98,11 +108,19 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
             <User className="w-5 h-5 text-blue-600" /> Select Patient Admission
           </h3>
-          <p className="text-xs text-slate-500">Choose a patient admission record to evaluate readmission risk.</p>
+          <p className="text-xs text-slate-500">
+            Choose a patient admission record to evaluate readmission risk.
+          </p>
 
           <div className="space-y-2.5 max-h-[500px] overflow-y-auto pr-1">
             {loading ? (
-              <p className="text-xs text-slate-500 py-4 text-center">Loading registry...</p>
+              <p className="text-xs text-slate-500 py-4 text-center">
+                Loading registry...
+              </p>
+            ) : patients.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">
+                No admissions found yet. Add a patient first.
+              </p>
             ) : (
               patients.map((pat) => {
                 const adm = pat.latestAdmission;
@@ -122,20 +140,28 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
                   >
                     <div>
                       <div className="flex items-center space-x-2">
-                        <span className="font-bold text-sm text-slate-900">{pat.name}</span>
+                        <span className="font-bold text-sm text-slate-900">
+                          {pat.name}
+                        </span>
                         <span className="font-mono text-xs text-blue-600 bg-blue-100 px-2 py-0.5 rounded-md">
                           {pat.patientId}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 mt-1">{adm.diagnosis}</p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        {adm.diagnosis}
+                      </p>
                     </div>
                     <div className="text-right">
-                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
-                        pred?.riskCategory === 'High Risk' ? 'bg-rose-100 text-rose-800 border-rose-200' :
-                        pred?.riskCategory === 'Medium Risk' ? 'bg-amber-100 text-amber-800 border-amber-200' :
-                        'bg-emerald-100 text-emerald-800 border-emerald-200'
-                      }`}>
-                        {pred?.riskScore || 0}%
+                      <span
+                        className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
+                          pred?.riskCategory === 'High Risk'
+                            ? 'bg-rose-100 text-rose-800 border-rose-200'
+                            : pred?.riskCategory === 'Medium Risk'
+                              ? 'bg-amber-100 text-amber-800 border-amber-200'
+                              : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        }`}
+                      >
+                        {pred ? `${pred.riskScore}%` : 'Predict'}
                       </span>
                     </div>
                   </div>
@@ -150,7 +176,9 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
           {predicting ? (
             <div className="bg-white p-16 rounded-2xl border border-slate-200 shadow-sm text-center space-y-4">
               <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-              <p className="text-slate-700 font-medium">Running Random Forest ML prediction model...</p>
+              <p className="text-slate-700 font-medium">
+                Calculating 30-day readmission risk score...
+              </p>
             </div>
           ) : predictionResult && currentPatient ? (
             <div className="space-y-6">
@@ -161,12 +189,22 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
                     <span className="font-mono text-xs font-bold text-blue-600 bg-blue-50 px-3 py-1 rounded-lg">
                       Patient: {currentPatient.patientId} - {currentPatient.name}
                     </span>
-                    <h3 className="text-xl font-bold text-slate-900 mt-2">{currentAdmission.diagnosis}</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Department: {currentAdmission.department} | Length of Stay: {currentAdmission.lengthOfStay} days</p>
+                    <h3 className="text-xl font-bold text-slate-900 mt-2">
+                      {currentAdmission.diagnosis}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Department: {currentAdmission.department} | Length of
+                      Stay: {currentAdmission.lengthOfStay} days | Model:{' '}
+                      {predictionResult.modelVersion} (Demo Mode)
+                    </p>
                   </div>
-                  <div className={`px-6 py-4 rounded-2xl border flex flex-col items-center justify-center ${riskColorClass}`}>
+                  <div
+                    className={`px-6 py-4 rounded-2xl border flex flex-col items-center justify-center ${riskColorClass}`}
+                  >
                     <span className="text-3xl font-extrabold">{riskScore}%</span>
-                    <span className="text-xs font-bold uppercase tracking-wider mt-0.5">{riskCategory}</span>
+                    <span className="text-xs font-bold uppercase tracking-wider mt-0.5">
+                      {riskCategory}
+                    </span>
                   </div>
                 </div>
 
@@ -178,32 +216,43 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
                     <span>High Risk (&gt;60%)</span>
                   </div>
                   <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                    <div 
+                    <div
                       className={`h-full transition-all duration-500 ${
-                        riskScore >= 60 ? 'bg-rose-500' :
-                        riskScore >= 30 ? 'bg-amber-500' :
-                        'bg-emerald-500'
+                        riskScore >= 60
+                          ? 'bg-rose-500'
+                          : riskScore >= 30
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
                       }`}
                       style={{ width: `${riskScore}%` }}
                     ></div>
                   </div>
                 </div>
 
-                {/* Why is this patient at risk? (SHAP Explainability) */}
+                {/* Why is this patient at risk? */}
                 <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-4">
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-blue-600" /> Why is this patient at risk? (Model Feature Attribution)
+                    <Sparkles className="w-4 h-4 text-blue-600" /> Why is this
+                    patient at risk?
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Key contributing factors identified by the Random Forest model and clinical indicators:
+                    Key contributing model indicators (not confirmed medical
+                    diagnoses — clinician verification required):
                   </p>
                   <div className="space-y-2.5">
-                    {predictionResult.contributingFactors?.map((factor: string, idx: number) => (
-                      <div key={idx} className="flex items-start space-x-3 bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
-                        <div className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0"></div>
-                        <span className="text-slate-800 font-medium leading-relaxed">{factor}</span>
-                      </div>
-                    ))}
+                    {predictionResult.contributingFactors?.map(
+                      (factor: string, idx: number) => (
+                        <div
+                          key={idx}
+                          className="flex items-start space-x-3 bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs"
+                        >
+                          <div className="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0"></div>
+                          <span className="text-slate-800 font-medium leading-relaxed">
+                            {factor}
+                          </span>
+                        </div>
+                      )
+                    )}
                   </div>
                 </div>
 
@@ -219,7 +268,8 @@ export const RiskPredictionsView: React.FC<RiskPredictionsProps> = ({ onNavigate
                     onClick={() => onNavigate('coordination')}
                     className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-md transition flex items-center gap-1.5"
                   >
-                    <ClipboardList className="w-4 h-4" /> Send for Clinician Review & Care Actions
+                    <ClipboardList className="w-4 h-4" /> Send for Clinician
+                    Review & Care Actions
                   </button>
                 </div>
               </div>

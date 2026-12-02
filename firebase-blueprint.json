@@ -1,86 +1,127 @@
 {
   "entities": {
     "Patient": {
+      "title": "Patient",
+      "description": "Permanent hospital patient demographic record.",
       "type": "object",
       "properties": {
-        "patientId": { "type": "string" },
-        "name": { "type": "string" },
-        "dateOfBirth": { "type": "string" },
-        "gender": { "type": "string" },
-        "phone": { "type": "string" },
-        "createdAt": { "type": "string" }
+        "patientId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "dateOfBirth": { "type": "string", "maxLength": 32 },
+        "gender": { "type": "string", "maxLength": 32 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "maxLength": 40 }
       },
-      "required": ["patientId", "name"]
+      "required": ["patientId", "name", "dateOfBirth", "gender", "phone", "createdAt"]
     },
     "Admission": {
+      "title": "Admission",
+      "description": "Individual hospital admission episode linked to a permanent patientId.",
       "type": "object",
       "properties": {
-        "admissionId": { "type": "string" },
-        "patientId": { "type": "string" },
-        "admissionDate": { "type": "string" },
-        "dischargeDate": { "type": "string" },
-        "diagnosis": { "type": "string" },
-        "secondaryDiagnoses": { "type": "string" },
-        "department": { "type": "string" },
+        "admissionId": { "type": "string", "maxLength": 128 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "admissionDate": { "type": "string", "maxLength": 32 },
+        "dischargeDate": { "type": "string", "maxLength": 32 },
+        "diagnosis": { "type": "string", "maxLength": 300 },
+        "secondaryDiagnoses": { "type": "string", "maxLength": 500 },
+        "department": { "type": "string", "maxLength": 100 },
         "lengthOfStay": { "type": "number" },
         "numberInpatient": { "type": "number" },
         "numberEmergency": { "type": "number" },
         "numMedications": { "type": "number" },
-        "medicationDetails": { "type": "string" },
-        "admissionStatus": { "type": "string" }
+        "medicationDetails": { "type": "string", "maxLength": 2000 },
+        "admissionStatus": { "type": "string", "maxLength": 50 }
       },
-      "required": ["admissionId", "patientId", "diagnosis"]
+      "required": ["admissionId", "patientId", "admissionDate", "dischargeDate", "diagnosis", "department", "lengthOfStay", "numberInpatient", "numberEmergency", "numMedications", "admissionStatus"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Uploaded medical document metadata and verified extraction record.",
+      "type": "object",
+      "properties": {
+        "documentId": { "type": "string", "maxLength": 128 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "admissionId": { "type": "string", "maxLength": 128 },
+        "fileName": { "type": "string", "maxLength": 300 },
+        "extractionStatus": { "type": "string", "maxLength": 50 },
+        "uploadDate": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["documentId", "patientId", "admissionId", "fileName", "extractionStatus", "uploadDate"]
     },
     "Prediction": {
+      "title": "Prediction",
+      "description": "30-day readmission risk prediction and contributing factors for an admission.",
       "type": "object",
       "properties": {
-        "predictionId": { "type": "string" },
-        "admissionId": { "type": "string" },
+        "predictionId": { "type": "string", "maxLength": 128 },
+        "admissionId": { "type": "string", "maxLength": 128 },
         "riskScore": { "type": "number" },
-        "riskCategory": { "type": "string" },
-        "contributingFactors": { "type": "array", "items": { "type": "string" } },
-        "predictionDate": { "type": "string" },
-        "modelVersion": { "type": "string" }
+        "riskCategory": { "type": "string", "maxLength": 32 },
+        "contributingFactors": { "type": "array" },
+        "predictionDate": { "type": "string", "maxLength": 40 },
+        "modelVersion": { "type": "string", "maxLength": 64 }
       },
-      "required": ["predictionId", "admissionId", "riskScore", "riskCategory"]
+      "required": ["predictionId", "admissionId", "riskScore", "riskCategory", "contributingFactors", "predictionDate", "modelVersion"]
     },
     "Intervention": {
+      "title": "Intervention",
+      "description": "Suggested care coordination intervention requiring clinician review.",
       "type": "object",
       "properties": {
-        "interventionId": { "type": "string" },
-        "admissionId": { "type": "string" },
-        "interventionType": { "type": "string" },
-        "recommendationReason": { "type": "string" },
-        "suggestedTimeframe": { "type": "string" },
-        "approvalStatus": { "type": "string" },
-        "reviewerComments": { "type": "string" },
-        "reviewerName": { "type": "string" },
-        "reviewDate": { "type": "string" }
+        "interventionId": { "type": "string", "maxLength": 128 },
+        "admissionId": { "type": "string", "maxLength": 128 },
+        "interventionType": { "type": "string", "maxLength": 200 },
+        "recommendationReason": { "type": "string", "maxLength": 500 },
+        "suggestedTimeframe": { "type": "string", "maxLength": 120 },
+        "approvalStatus": { "type": "string", "maxLength": 40 },
+        "reviewerComments": { "type": "string", "maxLength": 1000 },
+        "reviewerName": { "type": "string", "maxLength": 120 },
+        "reviewDate": { "type": "string", "maxLength": 40 }
       },
-      "required": ["interventionId", "admissionId", "approvalStatus"]
+      "required": ["interventionId", "admissionId", "interventionType", "recommendationReason", "suggestedTimeframe", "approvalStatus"]
     },
     "Followup": {
+      "title": "Followup",
+      "description": "Scheduled follow-up care coordination task.",
       "type": "object",
       "properties": {
-        "followupId": { "type": "string" },
-        "interventionId": { "type": "string" },
-        "admissionId": { "type": "string" },
-        "patientId": { "type": "string" },
-        "scheduledDate": { "type": "string" },
-        "completionDate": { "type": "string" },
-        "status": { "type": "string" },
-        "notes": { "type": "string" }
+        "followupId": { "type": "string", "maxLength": 128 },
+        "interventionId": { "type": "string", "maxLength": 128 },
+        "admissionId": { "type": "string", "maxLength": 128 },
+        "patientId": { "type": "string", "maxLength": 128 },
+        "scheduledDate": { "type": "string", "maxLength": 40 },
+        "completionDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 }
       },
-      "required": ["followupId", "interventionId", "status"]
+      "required": ["followupId", "interventionId", "admissionId", "patientId", "scheduledDate", "status"]
     }
   },
   "firestore": {
-    "paths": {
-      "/patients/{patientId}": { "schema": "Patient" },
-      "/admissions/{admissionId}": { "schema": "Admission" },
-      "/predictions/{predictionId}": { "schema": "Prediction" },
-      "/interventions/{interventionId}": { "schema": "Intervention" },
-      "/followups/{followupId}": { "schema": "Followup" }
+    "/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/Patient" },
+      "description": "Permanent patient records keyed by patientId"
+    },
+    "/admissions/{admissionId}": {
+      "schema": { "$ref": "#/entities/Admission" },
+      "description": "Hospital admission records linked to patientId"
+    },
+    "/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Verified medical document upload records"
+    },
+    "/predictions/{predictionId}": {
+      "schema": { "$ref": "#/entities/Prediction" },
+      "description": "Readmission risk predictions linked to admissionId"
+    },
+    "/interventions/{interventionId}": {
+      "schema": { "$ref": "#/entities/Intervention" },
+      "description": "Care coordination interventions linked to admissionId"
+    },
+    "/followups/{followupId}": {
+      "schema": { "$ref": "#/entities/Followup" },
+      "description": "Follow-up tracking activities linked to interventions"
     }
   }
 }

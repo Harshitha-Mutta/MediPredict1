@@ -454,27 +454,38 @@ app.post('/api/documents/extract', upload.single('document'), async (req, res) =
     const file = req.file;
     const rawText = req.body.rawText || (file ? file.buffer.toString('utf-8') : '');
 
-    let extractedData = {
-      patientName: 'John Doe',
-      age: 65,
-      gender: 'Male',
-      diagnosis: 'Acute Medical Admission',
+    let extractedData: Record<string, any> = {
+      patientName: '',
+      gender: 'Female',
+      diagnosis: '',
       admissionDate: new Date().toISOString().split('T')[0],
       dischargeDate: new Date().toISOString().split('T')[0],
-      lengthOfStay: 5,
-      numberInpatient: 1,
-      numberEmergency: 1,
-      numMedications: 6,
-      medications: ['Aspirin 81mg', 'Atorvastatin 40mg', 'Lisinopril 10mg'],
+      lengthOfStay: 3,
+      numberInpatient: 0,
+      numberEmergency: 0,
+      numMedications: 3,
+      medications: [],
     };
 
     if (ai && (rawText.length > 10 || file)) {
       try {
-        const prompt = `Extract hospital patient and discharge summary information from the following text into JSON format with keys: patientName (string), age (number), gender (string), diagnosis (string), admissionDate (YYYY-MM-DD), dischargeDate (YYYY-MM-DD), lengthOfStay (number), numberInpatient (number), numberEmergency (number), numMedications (number), medications (array of strings). Text: ${rawText.slice(0, 4000)}`;
+        const prompt = `Extract hospital patient and discharge summary information from the provided document into JSON format with keys: patientName (string), age (number), gender (string), diagnosis (string), secondaryDiagnoses (string), department (string), admissionDate (YYYY-MM-DD), dischargeDate (YYYY-MM-DD), lengthOfStay (number), numberInpatient (number), numberEmergency (number), numMedications (number), medications (array of strings). Text snippet: ${rawText.slice(0, 6000)}`;
+
+        const contents: any = file && file.mimetype === 'application/pdf'
+          ? [
+              {
+                inlineData: {
+                  mimeType: 'application/pdf',
+                  data: file.buffer.toString('base64'),
+                },
+              },
+              prompt,
+            ]
+          : prompt;
 
         const response = await ai.models.generateContent({
           model: 'gemini-4-hydrogen',
-          contents: prompt,
+          contents,
           config: {
             responseMimeType: 'application/json',
           },
@@ -497,6 +508,47 @@ app.post('/api/documents/extract', upload.single('document'), async (req, res) =
   } catch (error: any) {
     console.error('Document extraction error:', error);
     res.status(500).json({ error: error.message || 'Failed to extract document information' });
+  }
+});
+
+// 7b. Regional Language Translation for Discharge Summary using Gemini API
+app.post('/api/translate', async (req, res) => {
+  try {
+    const { summaryContent, lang } = req.body || {};
+    if (!summaryContent || !lang || lang === 'en') {
+      return res.json(summaryContent || {});
+    }
+
+    if (!ai) {
+      return res.json(summaryContent);
+    }
+
+    const langNames: Record<string, string> = {
+      hi: 'Hindi',
+      kn: 'Kannada',
+      tamil: 'Tamil',
+    };
+    const targetLang = langNames[lang] || 'English';
+
+    const prompt = `Translate the following hospital discharge summary instructions and doctor notes into ${targetLang} while keeping medical terms and patient details clear and accurate. Return valid JSON with keys: primaryDiagnosis, followupAppointment, doctorInstructions, warningSigns. Data: ${JSON.stringify(summaryContent)}`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+      },
+    });
+
+    if (response.text) {
+      const translated = JSON.parse(response.text);
+      return res.json(translated);
+    }
+
+    return res.json({});
+  } catch (error: any) {
+    console.error('Translation error:', error);
+    res.status(500).json({ error: error.message || 'Translation failed' });
   }
 });
 

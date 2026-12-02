@@ -1,26 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  ClipboardList, 
-  ShieldAlert, 
-  AlertTriangle, 
-  CheckCircle2, 
-  Clock, 
-  Filter, 
-  User, 
-  Calendar, 
-  Check, 
-  X, 
-  Edit3, 
-  Sparkles,
+import {
+  Check,
+  X,
   Stethoscope,
-  ChevronRight
 } from 'lucide-react';
+import {
+  getInterventionsWorklist,
+  reviewIntervention,
+  updateFollowupStatus,
+} from '../services/firestoreService';
 
 export const CareCoordinationView: React.FC = () => {
   const [interventions, setInterventions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filterTab, setFilterTab] = useState('All');
-  
+
   // Selected intervention review modal state
   const [selectedIntv, setSelectedIntv] = useState<any>(null);
   const [reviewerName, setReviewerName] = useState('Dr. Sarah Jenkins');
@@ -28,16 +23,21 @@ export const CareCoordinationView: React.FC = () => {
   const [savingReview, setSavingReview] = useState(false);
 
   const loadInterventions = () => {
-    fetch('/api/interventions')
-      .then((res) => res.json())
+    setLoading(true);
+    getInterventionsWorklist()
       .then((data) => {
-        // Sort high risk first
-        data.sort((a: any, b: any) => (b.prediction?.riskScore || 0) - (a.prediction?.riskScore || 0));
         setInterventions(data);
         setLoading(false);
+        if (selectedIntv) {
+          const refreshed = data.find(
+            (i) => i.interventionId === selectedIntv.interventionId
+          );
+          if (refreshed) setSelectedIntv(refreshed);
+        }
       })
       .catch((err) => {
         console.error('Failed to load interventions:', err);
+        setError(err?.message || 'Failed to load care coordination worklist.');
         setLoading(false);
       });
   };
@@ -46,45 +46,40 @@ export const CareCoordinationView: React.FC = () => {
     loadInterventions();
   }, []);
 
-  const handleReviewSubmit = async (status: 'Approved' | 'Modified' | 'Rejected') => {
+  const handleReviewSubmit = async (
+    status: 'Approved' | 'Modified' | 'Rejected'
+  ) => {
     if (!selectedIntv) return;
     setSavingReview(true);
+    setError('');
 
     try {
-      const res = await fetch(`/api/interventions/${selectedIntv.interventionId}/review`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          approvalStatus: status,
-          reviewerComments,
-          reviewerName,
-        }),
+      await reviewIntervention(selectedIntv.interventionId, {
+        approvalStatus: status,
+        reviewerComments,
+        reviewerName,
       });
-
-      if (res.ok) {
-        setSelectedIntv(null);
-        setReviewerComments('');
-        loadInterventions();
-      }
-    } catch (err) {
+      setSelectedIntv(null);
+      setReviewerComments('');
+      loadInterventions();
+    } catch (err: any) {
       console.error('Failed to submit review:', err);
+      setError(err?.message || 'Failed to save clinician review.');
     } finally {
       setSavingReview(false);
     }
   };
 
-  const handleUpdateFollowup = async (followupId: string, newStatus: string) => {
+  const handleUpdateFollowup = async (
+    followupId: string,
+    newStatus: 'Pending' | 'Scheduled' | 'Completed' | 'Missed'
+  ) => {
     try {
-      const res = await fetch(`/api/followups/${followupId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (res.ok) {
-        loadInterventions();
-      }
-    } catch (err) {
+      await updateFollowupStatus(followupId, { status: newStatus });
+      loadInterventions();
+    } catch (err: any) {
       console.error('Failed to update followup:', err);
+      setError(err?.message || 'Failed to update follow-up status.');
     }
   };
 
@@ -97,7 +92,8 @@ export const CareCoordinationView: React.FC = () => {
     if (filterTab === 'Medium Risk') return risk === 'Medium Risk';
     if (filterTab === 'Low Risk') return risk === 'Low Risk';
     if (filterTab === 'Pending Review') return approval === 'Pending Review';
-    if (filterTab === 'Pending Follow-up') return flStatus === 'Pending' || flStatus === 'Scheduled';
+    if (filterTab === 'Pending Follow-up')
+      return flStatus === 'Pending' || flStatus === 'Scheduled';
     if (filterTab === 'Completed Follow-up') return flStatus === 'Completed';
     return true;
   });
@@ -106,15 +102,31 @@ export const CareCoordinationView: React.FC = () => {
     <div className="flex-1 overflow-y-auto bg-slate-50 p-8 space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Care Coordination & Prioritized Worklist</h2>
+        <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+          Care Coordination & Prioritized Worklist
+        </h2>
         <p className="text-sm text-slate-600 mt-1">
-          Review AI-suggested interventions, record clinician approvals, and track patient follow-up activities.
+          Review AI-suggested interventions, record clinician approvals, and
+          track patient follow-up activities.
         </p>
       </div>
 
+      {error && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
+
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
-        {['All', 'High Risk', 'Medium Risk', 'Pending Review', 'Pending Follow-up', 'Completed Follow-up'].map((tab) => (
+        {[
+          'All',
+          'High Risk',
+          'Medium Risk',
+          'Pending Review',
+          'Pending Follow-up',
+          'Completed Follow-up',
+        ].map((tab) => (
           <button
             key={tab}
             onClick={() => setFilterTab(tab)}
@@ -129,7 +141,7 @@ export const CareCoordinationView: React.FC = () => {
         ))}
       </div>
 
-      {/* Prioritized Worklist Table / Cards */}
+      {/* Prioritized Worklist Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -146,13 +158,19 @@ export const CareCoordinationView: React.FC = () => {
             <tbody className="divide-y divide-slate-100 text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500 font-medium">
+                  <td
+                    colSpan={6}
+                    className="py-12 text-center text-slate-500 font-medium"
+                  >
                     Loading worklist...
                   </td>
                 </tr>
               ) : filteredInterventions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500 font-medium">
+                  <td
+                    colSpan={6}
+                    className="py-12 text-center text-slate-500 font-medium"
+                  >
                     No care coordination tasks found for this filter.
                   </td>
                 </tr>
@@ -164,52 +182,82 @@ export const CareCoordinationView: React.FC = () => {
                   const fl = item.followup;
 
                   const riskCategory = pred?.riskCategory || 'Low Risk';
-                  const riskBadge = 
-                    riskCategory === 'High Risk' ? 'bg-rose-100 text-rose-800 border-rose-200' :
-                    riskCategory === 'Medium Risk' ? 'bg-amber-100 text-amber-800 border-amber-200' :
-                    'bg-emerald-100 text-emerald-800 border-emerald-200';
+                  const riskBadge =
+                    riskCategory === 'High Risk'
+                      ? 'bg-rose-100 text-rose-800 border-rose-200'
+                      : riskCategory === 'Medium Risk'
+                        ? 'bg-amber-100 text-amber-800 border-amber-200'
+                        : 'bg-emerald-100 text-emerald-800 border-emerald-200';
 
-                  const approvalBadge = 
-                    item.approvalStatus === 'Approved' ? 'bg-emerald-100 text-emerald-800 border-emerald-200' :
-                    item.approvalStatus === 'Modified' ? 'bg-blue-100 text-blue-800 border-blue-200' :
-                    item.approvalStatus === 'Rejected' ? 'bg-rose-100 text-rose-800 border-rose-200' :
-                    'bg-amber-100 text-amber-800 border-amber-200';
+                  const approvalBadge =
+                    item.approvalStatus === 'Approved'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : item.approvalStatus === 'Modified'
+                        ? 'bg-blue-100 text-blue-800 border-blue-200'
+                        : item.approvalStatus === 'Rejected'
+                          ? 'bg-rose-100 text-rose-800 border-rose-200'
+                          : 'bg-amber-100 text-amber-800 border-amber-200';
 
-                  const flBadge = 
-                    fl?.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' :
-                    fl?.status === 'Scheduled' ? 'bg-blue-100 text-blue-800' :
-                    'bg-amber-100 text-amber-800';
+                  const flBadge =
+                    fl?.status === 'Completed'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : fl?.status === 'Scheduled'
+                        ? 'bg-blue-100 text-blue-800'
+                        : 'bg-amber-100 text-amber-800';
 
                   return (
-                    <tr key={item.interventionId} className="hover:bg-slate-50/80 transition">
+                    <tr
+                      key={item.interventionId}
+                      className="hover:bg-slate-50/80 transition"
+                    >
                       <td className="py-4 px-6">
-                        <div className="font-bold text-slate-900">{pat?.name || 'Patient'}</div>
-                        <div className="font-mono text-xs text-blue-600">{pat?.patientId}</div>
+                        <div className="font-bold text-slate-900">
+                          {pat?.name || 'Patient'}
+                        </div>
+                        <div className="font-mono text-xs text-blue-600">
+                          {pat?.patientId}
+                        </div>
                       </td>
                       <td className="py-4 px-6">
-                        <div className="font-medium text-slate-800">{adm?.diagnosis}</div>
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border mt-1 ${riskBadge}`}>
+                        <div className="font-medium text-slate-800">
+                          {adm?.diagnosis}
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border mt-1 ${riskBadge}`}
+                        >
                           {riskCategory} ({pred?.riskScore || 0}%)
                         </span>
                       </td>
                       <td className="py-4 px-6">
-                        <div className="font-semibold text-slate-800 text-xs">{item.interventionType}</div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">{item.recommendationReason}</p>
+                        <div className="font-semibold text-slate-800 text-xs">
+                          {item.interventionType}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {item.recommendationReason}
+                        </p>
                       </td>
                       <td className="py-4 px-6">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${approvalBadge}`}>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold border ${approvalBadge}`}
+                        >
                           {item.approvalStatus}
                         </span>
                         {item.reviewerName && (
-                          <p className="text-[11px] text-slate-500 mt-1">By {item.reviewerName}</p>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            By {item.reviewerName}
+                          </p>
                         )}
                       </td>
                       <td className="py-4 px-6">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${flBadge}`}>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${flBadge}`}
+                        >
                           {fl?.status || 'Pending'}
                         </span>
                         {fl?.scheduledDate && (
-                          <p className="text-[11px] text-slate-500 mt-1">Due: {fl.scheduledDate}</p>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Due: {fl.scheduledDate}
+                          </p>
                         )}
                       </td>
                       <td className="py-4 px-6 text-right space-x-2">
@@ -242,31 +290,67 @@ export const CareCoordinationView: React.FC = () => {
                   <Stethoscope className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-lg">Clinician Review & Approval</h3>
-                  <p className="text-xs text-slate-400">Mandatory clinician sign-off for AI recommended care plan.</p>
+                  <h3 className="font-bold text-lg">
+                    Clinician Review & Approval
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Mandatory clinician sign-off for AI recommended care plan.
+                  </p>
                 </div>
               </div>
-              <button onClick={() => setSelectedIntv(null)} className="text-slate-400 hover:text-white">
+              <button
+                onClick={() => setSelectedIntv(null)}
+                className="text-slate-400 hover:text-white"
+              >
                 <X className="w-6 h-6" />
               </button>
             </div>
 
             <div className="p-6 overflow-y-auto space-y-6 flex-1 text-sm">
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                <p><strong className="text-slate-700">Patient:</strong> <span className="text-slate-900 font-semibold">{selectedIntv.patient?.name} ({selectedIntv.patient?.patientId})</span></p>
-                <p><strong className="text-slate-700">Diagnosis:</strong> <span className="text-slate-900">{selectedIntv.admission?.diagnosis}</span></p>
-                <p><strong className="text-slate-700">Readmission Risk:</strong> <span className="text-rose-600 font-bold">{selectedIntv.prediction?.riskCategory} ({selectedIntv.prediction?.riskScore}%)</span></p>
+                <p>
+                  <strong className="text-slate-700">Patient:</strong>{' '}
+                  <span className="text-slate-900 font-semibold">
+                    {selectedIntv.patient?.name} (
+                    {selectedIntv.patient?.patientId})
+                  </span>
+                </p>
+                <p>
+                  <strong className="text-slate-700">Diagnosis:</strong>{' '}
+                  <span className="text-slate-900">
+                    {selectedIntv.admission?.diagnosis}
+                  </span>
+                </p>
+                <p>
+                  <strong className="text-slate-700">Readmission Risk:</strong>{' '}
+                  <span className="text-rose-600 font-bold">
+                    {selectedIntv.prediction?.riskCategory} (
+                    {selectedIntv.prediction?.riskScore}%)
+                  </span>
+                </p>
               </div>
 
               <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 space-y-1">
-                <p className="text-xs font-bold text-blue-900">AI Suggested Intervention:</p>
-                <p className="font-bold text-slate-900 text-sm">{selectedIntv.interventionType}</p>
-                <p className="text-xs text-slate-600"><strong className="text-slate-700">Reason:</strong> {selectedIntv.recommendationReason}</p>
-                <p className="text-xs text-slate-600"><strong className="text-slate-700">Timeframe:</strong> {selectedIntv.suggestedTimeframe}</p>
+                <p className="text-xs font-bold text-blue-900">
+                  AI Suggested Intervention:
+                </p>
+                <p className="font-bold text-slate-900 text-sm">
+                  {selectedIntv.interventionType}
+                </p>
+                <p className="text-xs text-slate-600">
+                  <strong className="text-slate-700">Reason:</strong>{' '}
+                  {selectedIntv.recommendationReason}
+                </p>
+                <p className="text-xs text-slate-600">
+                  <strong className="text-slate-700">Timeframe:</strong>{' '}
+                  {selectedIntv.suggestedTimeframe}
+                </p>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">Reviewing Clinician Name</label>
+                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                  Reviewing Clinician Name
+                </label>
                 <input
                   type="text"
                   value={reviewerName}
@@ -276,7 +360,9 @@ export const CareCoordinationView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">Clinician Comments & Modifications</label>
+                <label className="block text-xs font-semibold uppercase text-slate-600 mb-1">
+                  Clinician Comments & Modifications
+                </label>
                 <textarea
                   rows={3}
                   value={reviewerComments}
@@ -289,13 +375,22 @@ export const CareCoordinationView: React.FC = () => {
               {/* Follow-up status update inside review modal */}
               {selectedIntv.followup && (
                 <div className="border-t border-slate-200 pt-4 space-y-3">
-                  <label className="block text-xs font-semibold uppercase text-slate-600">Follow-up Activity Status</label>
+                  <label className="block text-xs font-semibold uppercase text-slate-600">
+                    Follow-up Activity Status
+                  </label>
                   <div className="flex gap-2">
-                    {['Pending', 'Scheduled', 'Completed', 'Missed'].map((st) => (
+                    {(
+                      ['Pending', 'Scheduled', 'Completed', 'Missed'] as const
+                    ).map((st) => (
                       <button
                         key={st}
                         type="button"
-                        onClick={() => handleUpdateFollowup(selectedIntv.followup.followupId, st)}
+                        onClick={() =>
+                          handleUpdateFollowup(
+                            selectedIntv.followup.followupId,
+                            st
+                          )
+                        }
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                           selectedIntv.followup.status === st
                             ? 'bg-blue-600 text-white'

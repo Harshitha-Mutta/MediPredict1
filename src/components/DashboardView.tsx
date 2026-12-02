@@ -1,49 +1,55 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  Users, 
-  AlertTriangle, 
-  ShieldAlert, 
-  Clock, 
-  TrendingUp, 
-  Activity, 
-  Building2, 
-  CheckCircle2,
-  ArrowUpRight,
-  FileText
+import {
+  Users,
+  AlertTriangle,
+  ShieldAlert,
+  Clock,
+  Activity,
+  Building2,
 } from 'lucide-react';
-import { 
-  ResponsiveContainer, 
-  LineChart, 
-  Line, 
-  XAxis, 
-  YAxis, 
-  Tooltip, 
-  CartesianGrid, 
-  PieChart, 
-  Pie, 
-  Cell 
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  PieChart,
+  Pie,
+  Cell,
 } from 'recharts';
+import { getDashboardStats } from '../services/firestoreService';
 
 interface DashboardProps {
   onNavigate: (view: string) => void;
   onSelectPatient: (patientId: string) => void;
 }
 
-export const DashboardView: React.FC<DashboardProps> = ({ onNavigate, onSelectPatient }) => {
+export const DashboardView: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch('/api/stats')
-      .then((res) => res.json())
+    let active = true;
+    getDashboardStats()
       .then((data) => {
-        setStats(data);
-        setLoading(false);
+        if (active) {
+          setStats(data);
+          setLoading(false);
+        }
       })
       .catch((err) => {
         console.error('Failed to load stats:', err);
-        setLoading(false);
+        if (active) {
+          setError(err?.message || 'Failed to load hospital statistics.');
+          setLoading(false);
+        }
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {
@@ -89,6 +95,12 @@ export const DashboardView: React.FC<DashboardProps> = ({ onNavigate, onSelectPa
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm">
+          {error}
+        </div>
+      )}
 
       {/* 4 Important Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -144,7 +156,7 @@ export const DashboardView: React.FC<DashboardProps> = ({ onNavigate, onSelectPa
           <div className="flex items-center justify-between mb-6">
             <div>
               <h3 className="text-base font-bold text-slate-900">30-Day Readmission Trends (%)</h3>
-              <p className="text-xs text-slate-500">Monthly hospital-wide readmission rate trajectory</p>
+              <p className="text-xs text-slate-500">Monthly benchmark trajectory (illustrative baseline)</p>
             </div>
             <span className="px-3 py-1 bg-blue-50 text-blue-700 text-xs font-semibold rounded-lg">
               Target &lt; 15%
@@ -156,17 +168,17 @@ export const DashboardView: React.FC<DashboardProps> = ({ onNavigate, onSelectPa
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
                 <XAxis dataKey="month" stroke="#64748b" fontSize={12} />
                 <YAxis stroke="#64748b" fontSize={12} domain={[10, 25]} />
-                <Tooltip 
+                <Tooltip
                   contentStyle={{ backgroundColor: '#0f172a', color: '#fff', borderRadius: '12px', border: 'none' }}
                 />
-                <Line 
-                  type="monotone" 
-                  dataKey="readmissionRate" 
-                  stroke="#2563eb" 
-                  strokeWidth={3} 
-                  dot={{ r: 5, fill: '#2563eb' }} 
-                  activeDot={{ r: 8 }} 
-                  name="Readmission Rate (%)" 
+                <Line
+                  type="monotone"
+                  dataKey="readmissionRate"
+                  stroke="#2563eb"
+                  strokeWidth={3}
+                  dot={{ r: 5, fill: '#2563eb' }}
+                  activeDot={{ r: 8 }}
+                  name="Readmission Rate (%)"
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -248,7 +260,7 @@ export const DashboardView: React.FC<DashboardProps> = ({ onNavigate, onSelectPa
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Activity className="w-5 h-5 text-blue-600" /> Recent Clinical Activities
             </h3>
-            <span className="text-xs text-slate-500 font-medium">Live audit log</span>
+            <span className="text-xs text-slate-500 font-medium">Live registry log</span>
           </div>
           <div className="space-y-3">
             {recentActivities.map((act: any) => (

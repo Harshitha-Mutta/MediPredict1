@@ -1,31 +1,61 @@
 import React, { useState } from 'react';
-import { 
-  signInWithEmailAndPassword, 
-  createUserWithEmailAndPassword 
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
 } from 'firebase/auth';
 import { auth } from '../firebase';
-import { Stethoscope, Lock, Mail, ShieldAlert, CheckCircle2 } from 'lucide-react';
+import { Stethoscope, Lock, Mail, ShieldAlert } from 'lucide-react';
+
+const STATIC_EMAIL = 'admin@gmail.com';
+const STATIC_PASSWORD = 'admin123';
 
 export const LoginView: React.FC = () => {
-  const [isRegistering, setIsRegistering] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(STATIC_EMAIL);
+  const [password, setPassword] = useState(STATIC_PASSWORD);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (
+      email.trim().toLowerCase() !== STATIC_EMAIL ||
+      password !== STATIC_PASSWORD
+    ) {
+      setError(
+        `Invalid credentials. Please sign in with ${STATIC_EMAIL} and password ${STATIC_PASSWORD}.`
+      );
+      return;
+    }
+
     setLoading(true);
 
     try {
-      if (isRegistering) {
-        await createUserWithEmailAndPassword(auth, email, password);
-      } else {
-        await signInWithEmailAndPassword(auth, email, password);
-      }
+      await signInWithEmailAndPassword(auth, STATIC_EMAIL, STATIC_PASSWORD);
     } catch (err: any) {
-      setError(err.message || 'Authentication failed. Please check credentials.');
+      if (
+        err?.code === 'auth/user-not-found' ||
+        err?.code === 'auth/invalid-credential'
+      ) {
+        try {
+          await createUserWithEmailAndPassword(
+            auth,
+            STATIC_EMAIL,
+            STATIC_PASSWORD
+          );
+          return;
+        } catch (createErr: any) {
+          setError(
+            createErr?.message ||
+              'Authentication failed. Please ensure Email/Password sign-in is enabled in Firebase Authentication.'
+          );
+        }
+      } else {
+        setError(
+          err?.message || 'Authentication failed. Please check credentials.'
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -33,14 +63,18 @@ export const LoginView: React.FC = () => {
 
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-slate-900 p-6">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden p-8 space-y-8">
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden p-8 space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
           <div className="w-14 h-14 bg-blue-600 rounded-2xl mx-auto flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
             <Stethoscope className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">MediPredict</h1>
-          <p className="text-xs text-slate-500 font-medium">Hospital Readmission & Care Coordination Assistant</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+            MediPredict
+          </h1>
+          <p className="text-xs text-slate-500 font-medium">
+            Hospital Readmission & Care Coordination Assistant
+          </p>
         </div>
 
         {error && (
@@ -50,10 +84,12 @@ export const LoginView: React.FC = () => {
           </div>
         )}
 
-        {/* Email / Password Form */}
+        {/* Static Email / Password Form */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase text-slate-600 mb-1.5">Clinician Email</label>
+            <label className="block text-xs font-semibold uppercase text-slate-600 mb-1.5">
+              Clinician Email
+            </label>
             <div className="relative">
               <Mail className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
               <input
@@ -61,14 +97,16 @@ export const LoginView: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="coordinator@hospital.org"
+                placeholder="admin@gmail.com"
                 className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 text-slate-800"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase text-slate-600 mb-1.5">Password</label>
+            <label className="block text-xs font-semibold uppercase text-slate-600 mb-1.5">
+              Password
+            </label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
               <input
@@ -82,25 +120,24 @@ export const LoginView: React.FC = () => {
             </div>
           </div>
 
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-600">
+            <p className="font-semibold text-slate-700">
+              Care Coordinator Credentials
+            </p>
+            <p className="mt-0.5">
+              Email: <span className="font-mono font-bold text-slate-900">admin@gmail.com</span> · Password:{' '}
+              <span className="font-mono font-bold text-slate-900">admin123</span>
+            </p>
+          </div>
+
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2"
+            className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold text-sm rounded-xl shadow-md transition flex items-center justify-center gap-2"
           >
-            {loading ? 'Authenticating...' : isRegistering ? 'Create Coordinator Account' : 'Sign In to Dashboard'}
+            {loading ? 'Authenticating...' : 'Sign In to Dashboard'}
           </button>
         </form>
-
-        {/* Toggle Mode */}
-        <div className="text-center pt-4 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={() => setIsRegistering(!isRegistering)}
-            className="text-xs font-semibold text-blue-600 hover:underline"
-          >
-            {isRegistering ? 'Already have an account? Sign In' : "Don't have an account? Register"}
-          </button>
-        </div>
       </div>
     </div>
   );
